@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Lernkarten Pro (iPad)</title>
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background: #f0f2f5; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            padding: 20px; 
+            padding-bottom: 80px; 
+            box-sizing: border-box;
+        }
+        
+        #setup { 
+            background: white; 
+            padding: 30px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
+            text-align: center; 
+            width: 90%; 
+            max-width: 400px;
+            margin-top: 10vh;
+        }
+
+        #app { 
+            display: none; 
+            width: 100%; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding-bottom: env(safe-area-inset-bottom); 
+        }
+        
+        /* CARD STYLING */
+        .card-container { 
+            perspective: 1000px; 
+            width: 100%; 
+            max-width: 600px; 
+            height: 50vh; 
+            min-height: 300px;
+            max-height: 500px;
+            margin: 20px 0; 
+            cursor: pointer; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        .card { 
+            width: 100%; 
+            height: 100%; 
+            position: relative; 
+            transform-style: preserve-3d; 
+            transition: transform 0.6s, border 0.3s; 
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1); 
+            border-radius: 16px; 
+            background: white; 
+            border: 4px solid transparent; /* Prepare for status border */
+        }
+        
+        .card.flipped { transform: rotateY(180deg); }
+        
+        /* Status Borders */
+        .card.status-easy { border-color: #4CAF50; }
+        .card.status-hard { border-color: #f44336; }
+
+        .card-face { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            backface-visibility: hidden; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            padding: 25px; 
+            box-sizing: border-box; 
+            overflow-y: auto; 
+            text-align: center; 
+            -webkit-backface-visibility: hidden; 
+        }
+        
+        .card-back { 
+            transform: rotateY(180deg); 
+            background: #fdfdfd; 
+            border-top: 5px solid #ddd; 
+        }
+
+        /* Status Badge inside card */
+        .status-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            font-weight: bold;
+            font-size: 0.9em;
+            padding: 4px 8px;
+            border-radius: 6px;
+            display: none;
+        }
+        .status-easy .status-badge.easy { display: block; background: #e8f5e9; color: #2e7d32; }
+        .status-hard .status-badge.hard { display: block; background: #ffebee; color: #c62828; }
+        
+        /* Tags */
+        .tags { 
+            position: absolute; 
+            top: 15px; 
+            right: 15px; 
+            font-size: 0.75em; 
+            color: #888; 
+            background: #eee; 
+            padding: 4px 8px; 
+            border-radius: 6px; 
+        }
+
+        /* Content Styling - UPDATED FOR DARK CODE BLOCKS */
+        
+        /* 1. Long Code Fragments (Block) - Matches provided image */
+        pre { 
+            background: #2b2b2b; /* Dark Charcoal Background */
+            color: #f8f8f2;      /* Off-White Text */
+            padding: 15px; 
+            border-radius: 8px; 
+            text-align: left; 
+            max-width: 100%; 
+            overflow-x: auto; 
+            font-size: 0.9em;
+            border: 1px solid #444; /* Subtle dark border */
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3); /* Slight shadow for depth */
+            margin: 10px 0;
+        }
+
+        /* 2. Short Code Fragments (Inline) - Keeps original Pink/Light style */
+        code { 
+            font-family: monospace; 
+            background: #f4f4f4; /* Light Gray */
+            color: #e91ed1;      /* Pink */
+            padding: 2px 5px; 
+            border-radius: 4px; 
+            border: 1px solid #e0e0e0;
+        }
+
+        /* 3. Override: If code tag is INSIDE a pre block, inherit the dark theme */
+        pre code {
+            background: transparent;
+            color: inherit; /* Takes white from pre */
+            border: none;
+            padding: 0;
+            box-shadow: none;
+        }
+
+        .cloze-reveal { 
+            background: #02f6fa; /* Cyan highlight */
+            padding: 2px 5px; 
+            border-radius: 3px; 
+            font-weight: bold; 
+            color: #333; 
+        }
+
+        /* CONTROLS */
+        .controls-row { display: flex; gap: 10px; margin-bottom: 10px; width: 100%; max-width: 600px; justify-content: center; }
+
+        button { 
+            padding: 12px; 
+            cursor: pointer; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 10px; 
+            font-size: 16px; 
+            font-weight: 500;
+            flex: 1;
+            touch-action: manipulation;
+        }
+        
+        button.btn-secondary { background: #6c757d; }
+        
+        /* Rating Buttons */
+        button.btn-hard { background: #f44336; } /* Red */
+        button.btn-easy { background: #4CAF50; } /* Green */
+        button.btn-edit { background: #ff9800; flex: 0 0 auto; width: 50px; } /* Orange edit icon */
+        
+        button.file-btn { background: #28a745; margin-top: 15px; width: 100%; font-size: 18px; padding: 15px; }
+
+        /* EDIT MODAL */
+        #editModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 80vh;
+        }
+        .modal-content h3 { margin: 0 0 10px 0; }
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-family: inherit;
+            box-sizing: border-box;
+            resize: vertical;
+        }
+        .modal-actions { display: flex; gap: 10px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="setup">
+        <h2>Lernkarten laden</h2>
+        <p style="color:#666; font-size: 0.9em;">Wählen Sie Ihre CSV-Datei.</p>
+        <input type="file" id="fileInput" style="display:none" onchange="loadFile()">
+        <button class="file-btn" onclick="document.getElementById('fileInput').click()">📂 Datei auswählen</button>
+        <p id="errorMsg" style="color:red; display:none; margin-top:10px;">Fehler beim Lesen der Datei.</p>
+    </div>
+
+    <div id="app">
+        <div class="card-container" onclick="flipCard()">
+            <div class="card" id="card">
+                <div class="card-face card-front">
+                    <div class="status-badge easy">LEICHT</div>
+                    <div class="status-badge hard">SCHWER</div>
+                    <div class="tags" id="tags"></div>
+                    <div id="front" style="font-size: 1.1em; line-height: 1.5;"></div>
+                    <small style="margin-top:20px; color:#bbb; font-size: 0.8em;">(Tippen zum Umdrehen)</small>
+                </div>
+                <div class="card-face card-back">
+                    <div id="back" style="font-size: 1.1em; line-height: 1.5;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls-row">
+            <button class="btn-hard" onclick="markCard(event, 'hard')">👎 Schwer</button>
+            <button class="btn-easy" onclick="markCard(event, 'easy')">👍 Leicht</button>
+        </div>
+
+        <div class="controls-row">
+            <button onclick="prev(event)">← Zurück</button>
+            <button class="btn-edit" onclick="openEdit(event)" title="Bearbeiten">✏️</button>
+            <button onclick="next(event)">Weiter →</button>
+        </div>
+        
+        <div class="controls-row">
+            <button class="btn-secondary" onclick="shuffle(event)" style="font-size:14px; padding: 10px;">🔀 Mischen</button>
+        </div>
+
+        <div id="status" style="margin-top:5px; color:#888; font-size: 0.9em;"></div>
+    </div>
+
+    <div id="editModal">
+        <div class="modal-content">
+            <h3>Karte bearbeiten</h3>
+            <label>Vorderseite:</label>
+            <textarea id="editFrontVal"></textarea>
+            <label>Rückseite:</label>
+            <textarea id="editBackVal"></textarea>
+            <div class="modal-actions">
+                <button class="btn-secondary" onclick="closeEdit()">Abbrechen</button>
+                <button class="btn-easy" onclick="saveEdit()">Speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let cards = [];
+        let index = 0;
+        let isFlipped = false;
+
+        function loadFile() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) { parseCSV(e.target.result); };
+            reader.readAsText(file);
+        }
+
+        function parseCSV(text) {
+            const lines = [];
+            let currentLine = [];
+            let currentField = '';
+            let insideQuote = false;
+            
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                const nextChar = text[i+1];
+                if (char === '"') {
+                    if (insideQuote && nextChar === '"') { currentField += '"'; i++; } 
+                    else { insideQuote = !insideQuote; }
+                } else if (char === ';' && !insideQuote) {
+                    currentLine.push(currentField); currentField = '';
+                } else if ((char === '\r' || char === '\n') && !insideQuote) {
+                    if (char === '\r' && nextChar === '\n') i++;
+                    if (currentField || currentLine.length > 0) currentLine.push(currentField);
+                    if (currentLine.length > 0) lines.push(currentLine);
+                    currentLine = []; currentField = '';
+                } else { currentField += char; }
+            }
+            if (currentField || currentLine.length > 0) { currentLine.push(currentField); lines.push(currentLine); }
+
+            cards = lines.slice(1).map(cols => {
+                if(cols.length < 2) return null;
+                const type = cols[0];
+                const front = cols[1];
+                const back = cols[2] || "";
+                const tags = cols[3] || "";
+                
+                // Keep raw data for Cloze? Simplified: just storing processed HTML for display.
+                let q = front;
+                let a = back;
+
+                if(type === 'Cloze') {
+                    const regex = /\{\{c\d+::(.*?)(::.*?)?\}\}/g;
+                    q = front.replace(regex, (m, ans, hint) => hint ? `[${hint.slice(2)}]` : '[...]');
+                    a = front.replace(regex, '<span class="cloze-reveal">$1</span>') + 
+                        (back ? `<br><br><hr><em>Extra:</em><br>${back}` : '');
+                }
+
+                return { q, a, tags, difficulty: 'normal' };
+            }).filter(c => c !== null);
+
+            if(cards.length > 0) {
+                document.getElementById('setup').style.display = 'none';
+                document.getElementById('app').style.display = 'flex';
+                render();
+            } else { alert("Keine gültigen Karten gefunden!"); }
+        }
+
+        function render() {
+            const c = cards[index];
+            document.getElementById('front').innerHTML = c.q;
+            document.getElementById('back').innerHTML = c.a;
+            document.getElementById('tags').innerText = c.tags;
+            document.getElementById('status').innerText = `Karte ${index + 1} von ${cards.length}`;
+            
+            // Visual Update for Difficulty
+            const cardEl = document.getElementById('card');
+            cardEl.className = 'card'; // Reset classes
+            if (c.difficulty === 'hard') cardEl.classList.add('status-hard');
+            if (c.difficulty === 'easy') cardEl.classList.add('status-easy');
+            if (isFlipped) cardEl.classList.add('flipped');
+        }
+
+        function flipCard() {
+            isFlipped = !isFlipped;
+            document.getElementById('card').classList.toggle('flipped');
+        }
+
+        function next(e) { e.stopPropagation(); if (index < cards.length - 1) { index++; isFlipped = false; render(); } }
+        function prev(e) { e.stopPropagation(); if (index > 0) { index--; isFlipped = false; render(); } }
+        
+        function shuffle(e) {
+            e.stopPropagation();
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+            index = 0; isFlipped = false; render();
+        }
+
+        /* NEW FUNCTIONS */
+        function markCard(e, type) {
+            e.stopPropagation();
+            cards[index].difficulty = type;
+            render(); // Re-render to show border color
+            
+            // Optional: Auto-advance after marking?
+            // Uncomment the next line if you want to move to next card automatically
+            // setTimeout(() => { if(index < cards.length -1) next(e); }, 300);
+        }
+
+        function openEdit(e) {
+            e.stopPropagation();
+            // Load current HTML/Text into textareas
+            // Note: This edits the processed HTML. 
+            document.getElementById('editFrontVal').value = cards[index].q.replace(/<br>/g, '\n');
+            document.getElementById('editBackVal').value = cards[index].a.replace(/<br>/g, '\n');
+            document.getElementById('editModal').style.display = 'flex';
+        }
+
+        function closeEdit() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        function saveEdit() {
+            // Save modified text back to card object
+            // Converting newlines back to <br> for HTML rendering
+            const newQ = document.getElementById('editFrontVal').value.replace(/\n/g, '<br>');
+            const newA = document.getElementById('editBackVal').value.replace(/\n/g, '<br>');
+            
+            cards[index].q = newQ;
+            cards[index].a = newA;
+            
+            closeEdit();
+            render();
+        }
+    </script>
+</body>
+</html>
